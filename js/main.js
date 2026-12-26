@@ -1,14 +1,14 @@
 import*as THREE from'three';import{Track,clamp,lerp,sstep,vnoise}from'./track.js';import{LEVELS}from'./levels.js';import{Sim,DT,HC,FW}from'./physics.js';import{World}from'./world.js';import'./scenery.js';import'./features.js';import{Post,U,prep}from'./gfx.js';import{BikeRig,Crash}from'./bike.js';import{FX}from'./fx.js';import{Audio}from'./audio.js';import{prog}from'./assets.js';import{TRICKS}from'./tricks.js';
 const V=THREE.Vector3,Q=THREE.Quaternion;const $=s=>document.querySelector(s);const T0=new URLSearchParams(location.search);const TEST=T0.has('test');
-const SV=2,store={get(){try{const o=JSON.parse(localStorage.getItem('sendline')||'{}');return o.v===SV?o:{v:SV,tp:o.tp}}catch{return{v:SV}}},set(o){try{localStorage.setItem('sendline',JSON.stringify(o))}catch{}}};
+const SV=3,store={get(){try{const o=JSON.parse(localStorage.getItem('sendline')||'{}');return o.v===SV?o:{v:SV,tp:o.tp}}catch{return{v:SV}}},set(o){try{localStorage.setItem('sendline',JSON.stringify(o))}catch{}}};
 let R;try{R=new THREE.WebGLRenderer({canvas:$('#c'),antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:TEST})}catch(e){$('#err').style.display='flex';$('#err').textContent='This game needs WebGL 2. Turn on hardware acceleration in Chrome settings and reload.';throw e}
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.NoToneMapping;R.outputColorSpace=THREE.LinearSRGBColorSpace;R.info.autoReset=false;R.setClearColor(0,1);
 const post=new Post(R);const cam=new THREE.PerspectiveCamera(80,1.78,.05,3000);cam.rotation.order='YXZ';
 const G={state:'menu',lvl:-1,tp:false,time:0,keys:{},slow:1};window.__g=G;G.R=R;G.post=post;G.cam=cam;G.THREE=THREE;G.LEVELS=LEVELS;
 let audio=null;const rig=new BikeRig();let rigP=null;
 // ------------------------------------------------ size and quality
-const PXMAX=2.2e6;let qual=1;
-function size(){const w=innerWidth,h=innerHeight;let d=Math.min(devicePixelRatio||1,2);if(TEST)d=1;const px=w*h*d*d;if(px>PXMAX)d*=Math.sqrt(PXMAX/px);const W=Math.round(w*d),H=Math.round(h*d);R.setPixelRatio(1);R.setSize(W,H,false);G.W=W;G.H=H;post.scale=qual;post.size(W,H);cam.aspect=W/H}
+const PXMAX=8.4e6;let qual=1;
+function size(){const w=innerWidth,h=innerHeight;let d=Math.min(devicePixelRatio||1,2);if(TEST)d=1;const px=w*h*d*d;if(px>PXMAX)d*=Math.sqrt(PXMAX/px);const W=Math.round(w*d),H=Math.round(h*d);R.setPixelRatio(1);R.setSize(W,H,false);G.W=W;G.H=H;post.ss=Math.max(1,Math.min(1.3,Math.sqrt(PXMAX/(W*H))));post.scale=qual;post.size(W,H);cam.aspect=W/H}
 addEventListener('resize',()=>{size();if(G.state==='pause')render(.001)});size();
 // ------------------------------------------------ input
 const K=G.keys;addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)&&G.state!=='menu'&&G.state!=='panel')e.preventDefault();if(e.repeat)return;K.shift=e.shiftKey;const m={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'};K[m[e.code]||e.code]=1;
@@ -110,7 +110,7 @@ function replay(dt){const r=G.rep,F=r.f;if(r.w>0){r.w-=dt;G.fade=clamp(1-r.w/.35
 let last=performance.now(),ft=16,cnt=0,lastQ=0;
 function loop(now){requestAnimationFrame(loop);const d=(now-last)/1000;last=now;if(TEST&&!G.live)return;if(G.state!=='ride'&&G.state!=='done')return;if(!G.world)return;const dt=clamp(d,.001,.05);
  // dynamic resolution keeps the frame time under a refresh
- ft=lerp(ft,d*1000,.05);cnt++;if(cnt>90&&now-lastQ>1400&&!TEST){if(ft>19.5&&qual>.55){qual=Math.max(.55,qual-.08);lastQ=now;post.scale=qual;post.size(G.W,G.H)}else if(ft<17.2&&qual<1&&now-lastQ>7000&&!G.qmax){qual=Math.min(1,qual+.05);lastQ=now;post.scale=qual;post.size(G.W,G.H);G.qmax=(G.qup=(G.qup||0)+1)>6}}
+ ft=lerp(ft,d*1000,.05);cnt++;if(false){if(ft>19.5&&qual>.55){qual=Math.max(.55,qual-.08);lastQ=now;post.scale=qual;post.size(G.W,G.H)}else if(ft<17.2&&qual<1&&now-lastQ>7000&&!G.qmax){qual=Math.min(1,qual+.05);lastQ=now;post.scale=qual;post.size(G.W,G.H);G.qmax=(G.qup=(G.qup||0)+1)>6}}
  G.ft=ft;if(G.state==='done'&&G.rep)return replay(dt);G.tsT=Math.max(0,(G.tsT||0)-dt);const sl=G.state==='ride'&&!G.rag?1-.55*sstep(0,.35,G.tsT)*sstep(1.5,1.3,G.tsT):1;logic(dt*sl);render(dt)}
 requestAnimationFrame(loop);
 G.adv=(T,fps=60,draw=true)=>{const n=Math.max(1,Math.round(T*fps));for(let i=0;i<n;i++){logic(1/fps);if(draw&&i>=n-2)render(1/fps)}};G.render=render;G.size=size;G.setQ=q=>{qual=q;size()};G.rigR=rig;G.toMenu=toMenu;G.shake=shake;G.look=look;G.cs=cs;
